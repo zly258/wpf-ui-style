@@ -29,7 +29,7 @@ from pathlib import Path
 # 支持的内置案例与测试窗口列表
 BUILTIN_WINDOWS = [
     ("overview", "案例中心首页（侧边导航 + 规范摘要 + 全部案例入口）"),
-    ("controls", "基础控件全览（按钮、输入、下拉、复选、标签页）"),
+    ("controls", "基础控件全览（按钮、输入、下拉、复选、标签页、密度）"),
     ("safeform", "安全表单（防截断/防遮挡骨架）"),
     ("settings", "密集设置表单（三列并排、防截断）"),
     ("form-layout", "表单对齐（宽面板两列 / 窄面板单列，标签与控件左对齐）"),
@@ -44,12 +44,21 @@ BUILTIN_WINDOWS = [
 
 def find_dotnet():
     dotnet = shutil.which("dotnet")
-    if not dotnet:
-        # 尝试常见 Windows 默认路径
-        default_path = Path(r"C:\Program Files\dotnet\dotnet.exe")
-        if default_path.exists():
-            return str(default_path)
-    return dotnet
+    if dotnet:
+        return dotnet
+    # 优先读取环境变量（DOTNET_ROOT / ProgramFiles），避免写死安装盘符
+    candidates = []
+    dotnet_root = os.environ.get("DOTNET_ROOT")
+    if dotnet_root:
+        candidates.append(Path(dotnet_root) / "dotnet.exe")
+        candidates.append(Path(dotnet_root) / "dotnet")
+    prog_files = os.environ.get("ProgramFiles")
+    if prog_files:
+        candidates.append(Path(prog_files) / "dotnet" / "dotnet.exe")
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    return None
 
 
 def find_project_file():

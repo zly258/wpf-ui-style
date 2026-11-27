@@ -14,7 +14,7 @@
     pwsh ./tools/LayoutCheck.ps1 -Root "D:/Demo/YourApp"
 
 .EXAMPLE
-    pwsh ./tools/LayoutCheck.ps1 -Root "D:\repo" -Strict
+    pwsh ./tools/LayoutCheck.ps1 -Root "<ProjectRoot>" -Strict
 #>
 [CmdletBinding()]
 param(

@@ -14,7 +14,7 @@
     pwsh ./tools/ContrastCheck.ps1
 
 .EXAMPLE
-    pwsh ./tools/ContrastCheck.ps1 -TokensPath "D:\repo\Theme\Tokens.xaml"
+    pwsh ./tools/ContrastCheck.ps1 -TokensPath "<ProjectRoot>/Theme/Tokens.xaml"
 #>
 [CmdletBinding()]
 param(

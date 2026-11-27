@@ -6,13 +6,13 @@
         <!-- 首页案例卡片：沿用按钮状态契约，只把高度/对齐改成卡片形态 -->
         <Style x:Key="CaseCard" TargetType="{x:Type Button}"
                BasedOn="{StaticResource Button.Secondary}">
-            <Setter Property="Width" Value="268" />
-            <Setter Property="Height" Value="Auto" />
+            <Setter Property="Height" Value="128" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="14,12" />
             <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
         </Style>
     </UserControl.Resources>
 
@@ -33,7 +33,7 @@
                                    FontSize="{StaticResource FontSize.Display}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource Brush.Text.Primary}" />
-                        <TextBlock Text="面向工程桌面与 CAD 插件的 WPF 视觉规范、Material 3 扁平风格与自动化校验。"
+                        <TextBlock Text="面向工程桌面与 CAD 插件的 WPF 视觉规范、三档密度与自动化校验。"
                                    Style="{StaticResource Text.Body}"
                                    Foreground="{StaticResource Brush.Text.Secondary}"
                                    Margin="0,6,0,0" />
@@ -43,7 +43,7 @@
                                     CornerRadius="{StaticResource Radius.Pill}"
                                     Padding="{DynamicResource Layout.BadgePadding}"
                                     Margin="0,0,8,0">
-                                <TextBlock Text="Material 3 扁平"
+                                <TextBlock Text="默认中等密度"
                                            FontSize="{StaticResource FontSize.Caption}"
                                            Foreground="{StaticResource Brush.Accent}" />
                             </Border>
@@ -51,7 +51,7 @@
                                     CornerRadius="{StaticResource Radius.Pill}"
                                     Padding="{DynamicResource Layout.BadgePadding}"
                                     Margin="0,0,8,0">
-                                <TextBlock Text="控件高 28 px"
+                                <TextBlock Text="3 档密度"
                                            FontSize="{StaticResource FontSize.Caption}"
                                            Foreground="{StaticResource Brush.Accent}" />
                             </Border>
@@ -80,8 +80,8 @@
             <UniformGrid Columns="3" Margin="0,12,0,0">
                 <Border Style="{StaticResource Card}" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="极简、紧凑" Style="{StaticResource Text.Section}" FontWeight="SemiBold" />
-                        <TextBlock Text="控件高 28、小号 24、表格行 26，圆角 4–6；颜色与字号全部来自 Tokens。"
+                        <TextBlock Text="密度只改尺寸" Style="{StaticResource Text.Section}" FontWeight="SemiBold" />
+                        <TextBlock Text="紧凑 / 中等 / 宽松只改变控件高度、行高与内边距；颜色、字号、16px 勾选框保持不变。"
                                    Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
@@ -107,34 +107,41 @@
             <ItemsControl ItemsSource="{Binding Cases}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <UniformGrid Columns="3" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Button Style="{StaticResource CaseCard}"
                                 Tag="{Binding Key}" Click="CaseButton_Click">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Category}"
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="{Binding Category}"
                                            FontSize="{StaticResource FontSize.Caption}"
                                            Foreground="{StaticResource Brush.Text.Secondary}" />
-                                <TextBlock Text="{Binding Title}"
+                                <TextBlock Grid.Row="1" Text="{Binding Title}"
                                            Style="{StaticResource Text.Section}"
                                            FontWeight="SemiBold" Margin="0,2,0,0" />
-                                <TextBlock Text="{Binding Subtitle}"
+                                <TextBlock Grid.Row="2" Text="{Binding Subtitle}"
                                            Style="{StaticResource Text.Caption}"
                                            TextWrapping="Wrap" Margin="0,4,0,0" />
-                                <TextBlock Text="打开 →"
+                                <TextBlock Grid.Row="4" Text="打开 →"
                                            FontSize="{StaticResource FontSize.Caption}"
                                            Foreground="{StaticResource Brush.Accent}"
-                                           Margin="0,8,0,0" />
-                            </StackPanel>
+                                           Margin="0,6,0,0" />
+                            </Grid>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="左侧导航按分类列出全部案例。"
+            <TextBlock Text="左侧导航按分类列出全部案例；右上角可实时切换紧凑 / 中等 / 宽松密度与深色 / 浅色主题。"
                        Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
         </StackPanel>
     </ScrollViewer>

@@ -21,12 +21,27 @@
   <!-- 主题文件来自仓库根目录的 Theme/，用 Link 挂进程序集资源，避免复制副本。 -->
   <ItemGroup>
     <Page Include="..\Theme\Tokens.xaml" Link="Theme\Tokens.xaml" />
+    <Page Include="..\Theme\Tokens.Dark.xaml" Link="Theme\Tokens.Dark.xaml" />
+    <Page Include="..\Theme\Density.Compact.xaml" Link="Theme\Density.Compact.xaml" />
     <Page Include="..\Theme\Density.Medium.xaml" Link="Theme\Density.Medium.xaml" />
+    <Page Include="..\Theme\Density.Relaxed.xaml" Link="Theme\Density.Relaxed.xaml" />
     <Page Include="..\Theme\Controls.xaml" Link="Theme\Controls.xaml" />
     <Page Include="..\Theme\DataControls.xaml" Link="Theme\DataControls.xaml" />
     <Page Include="..\Theme\Icons.xaml" Link="Theme\Icons.xaml" />
     <Page Include="..\Theme\Extras.xaml" Link="Theme\Extras.xaml" />
     <Page Include="..\Theme\Theme.xaml" Link="Theme\Theme.xaml" />
+    <Page Include="..\Theme\Theme.Compact.xaml" Link="Theme\Theme.Compact.xaml" />
+    <Page Include="..\Theme\Theme.Relaxed.xaml" Link="Theme\Theme.Relaxed.xaml" />
   </ItemGroup>
+
+  <!-- 主题运行时热切换需要可写的画刷实例，把 XAML 源一并复制到输出目录。 -->
+  <Target Name="CopyThemeXamlSources" AfterTargets="Build">
+    <ItemGroup>
+      <ThemeXamlSource Include="..\Theme\*.xaml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ThemeXamlSource)"
+          DestinationFolder="$(OutDir)Theme"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

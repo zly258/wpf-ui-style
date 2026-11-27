@@ -16,7 +16,7 @@
 
 | Highlight | Why it matters |
 |---|---|
-| Compact flat Material Design 3 sizing | Single size profile (control height 28 / small 24 / large 32 px, table row 26 px, header 28 px, corner radius 4-6) driven by `{DynamicResource Layout.*}`; primary color `#2563A8`, secondary buttons use a tonal light-blue fill without outline. |
+| Compact flat Material Design 3 sizing | Three density profiles: Compact (control height 26 / small 24 / large 32 px, table row 24 px, header 26 px), Medium default (30 / 26 / 36 px, row 28 px, header 30 px), and Relaxed (34 / 30 / 40 px, row 32 px, header 34 px) driven by `{DynamicResource Layout.*}`, plus runtime light/dark theme switching (`Theme/Tokens.Dark.xaml`); primary color `#2563A8`, secondary buttons use a tonal light-blue fill without outline. |
 | Explicit control state contracts and WCAG AA contrast | Every state transition declares both `Background` and `Foreground`, bans `Opacity` for disabled states, and enforces contrast ratios (body text >= 4.5:1, borders/icons/disabled text >= 3:1) checked by `tools/ContrastCheck.py`. |
 | Anti-truncation and stable-height layout rules | Prevents clipped labels, stretched multiline inputs, unclickable input whitespace, and `TabControl` height jumps in `SizeToContent="Height"` windows, enforced by `tools/LayoutCheck.py`. |
 | Runnable Preview Case Center | Includes 10 interactive `UserControl` case views in `preview/Views`, supporting off-screen PNG rendering and DPI scale testing. |
@@ -39,7 +39,7 @@ flowchart TB
     Preview --> QA
 ```
 
-- **Resource merge order**: `Tokens.xaml` provides colors, typography, radii, and fallback sizes. Control dictionaries (`Controls.xaml`, `DataControls.xaml`, `Icons.xaml`, `Extras.xaml`) resolve sizing through `{DynamicResource Layout.*}`, and `Density.Medium.xaml` is merged last and holds the single size profile.
+- **Resource merge order**: `Tokens.xaml` provides colors, typography, radii, and fallback sizes. Control dictionaries (`Controls.xaml`, `DataControls.xaml`, `Icons.xaml`, `Extras.xaml`) resolve sizing through `{DynamicResource Layout.*}`, and `Density.*.xaml` is merged last to supply the selected size profile (`Density.Medium.xaml` by default; swap in `Density.Compact.xaml` or `Density.Relaxed.xaml`, or merge them at runtime). `Theme/Tokens.Dark.xaml` is a drop-in key-aligned dark palette for dark host applications.
 
 ## Usage Example
 
@@ -51,6 +51,7 @@ Run the interactive Preview Case Center or export an off-screen PNG:
 dotnet run --project preview
 dotnet run --project preview -- -window home -page workbench
 dotnet run --project preview -- -window editable-table -shot out/table.png -scale 1.5
+dotnet run --project preview -- -theme dark
 ```
 
 ### Preview Case Center Overview
@@ -194,7 +195,7 @@ python tools/UiTest.py --all --test-clicks
 | Run WCAG contrast check | `python tools/ContrastCheck.py` | Verifies foreground/background pairs defined in `Theme/Tokens.xaml` |
 | Run PowerShell check wrappers | `pwsh ./tools/LayoutCheck.ps1 -Root "D:/Demo/YourApp"` | Auto-detects `py -3` / `python3` / `python`; same for `ContrastCheck.ps1` |
 | Run xUnit contract tests | `dotnet test tests/WpfStyleContractTests.csproj` | Verifies theme token and style invariants |
-| Launch Preview Case Center | `dotnet run --project preview` | Supports `-window`, `-page`, `-shot`, `-scale`, `-all` |
+| Launch Preview Case Center | `dotnet run --project preview` | Supports `-window`, `-page`, `-shot`, `-scale`, `-all`, `-theme` |
 | Run UI click-state tests | `python tools/UiTest.py --all --test-clicks` | Off-screen renders views, simulates clicks, and asserts state transitions |
 | Render a single XAML file | `python tools/UiTest.py --xaml preview/Views/SafeFormView.xaml --shot .tmp-shots/verify.png` | Dynamically loads and renders a XAML view to PNG |
 
@@ -202,19 +203,19 @@ python tools/UiTest.py --all --test-clicks
 
 ### Size Tokens
 
-Single size profile (`Theme/Density.Medium.xaml`, `Density.Profile=medium`). Colors, font sizes, and the 16 px `CheckBox`/`RadioButton` target size are defined in `Tokens.xaml`.
+Three density profiles: `Theme/Density.Compact.xaml` (compact), `Theme/Density.Medium.xaml` (default), and `Theme/Density.Relaxed.xaml` (relaxed), selected via `Theme/Theme.Compact.xaml` / `Theme/Theme.xaml` / `Theme/Theme.Relaxed.xaml` or by merging the density file at runtime. Colors, font sizes, and the 16 px `CheckBox`/`RadioButton` target size are defined in `Tokens.xaml`; the dark palette lives in `Theme/Tokens.Dark.xaml`.
 
-| Token | Value |
-|---|---:|
-| `Layout.ControlHeight` | 28 |
-| `Layout.ControlHeight.Small` | 24 |
-| `Layout.ControlHeight.Large` | 32 |
-| `Layout.RowHeight` | 26 |
-| `Layout.HeaderHeight` | 28 |
-| `Layout.TabPadding` | 12,4 |
-| `Layout.ButtonPadding` | 12,0 |
-| `Layout.WindowPadding` | 12 |
-| `Layout.FormRowMargin` | 0,2 |
+| Token | Compact | Medium (default) | Relaxed |
+|---|---:|---:|---:|
+| `Layout.ControlHeight` | 26 | 30 | 34 |
+| `Layout.ControlHeight.Small` | 24 | 26 | 30 |
+| `Layout.ControlHeight.Large` | 32 | 36 | 40 |
+| `Layout.RowHeight` | 24 | 28 | 32 |
+| `Layout.HeaderHeight` | 26 | 30 | 34 |
+| `Layout.TabPadding` | 10,4 | 12,6 | 16,8 |
+| `Layout.ButtonPadding` | 10,0 | 12,0 | 16,0 |
+| `Layout.WindowPadding` | 8 | 12 | 16 |
+| `Layout.FormRowMargin` | 0,2 | 0,3 | 0,5 |
 
 ### Core Design Rules
 

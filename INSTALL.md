@@ -195,6 +195,7 @@ wpf-ui-style/
 ├─ Theme/                   ← 可直接合并的 WPF 主题
 ├─ docs/                    ← 详细规范
 ├─ references/              ← 速查与 XAML 片段
+├─ samples/                 ← 按用途分类的可复制 XAML
 ├─ preview/                 ← 可运行案例中心（侧边导航 + 案例页）
 ├─ tools/                   ← 对比度/布局检查
 ├─ tests/                   ← 可直接运行的 xUnit 契约测试
@@ -252,11 +253,11 @@ window.Resources.MergedDictionaries.Add(new ResourceDictionary
 pwsh "$HOME/.agents/skills/wpf-ui-style/tools/ContrastCheck.ps1"
 
 # 布局（多行文本撑满、Height="*" 等）
-pwsh "$HOME/.agents/skills/wpf-ui-style/tools/LayoutCheck.ps1" -Root "D:\your\project"
+pwsh "$HOME/.agents/skills/wpf-ui-style/tools/LayoutCheck.ps1" -Root "<ProjectRoot>"
 
 # 也可以直接运行 Python（CI / Linux / macOS）
 python "$HOME/.agents/skills/wpf-ui-style/tools/ContrastCheck.py"
-python "$HOME/.agents/skills/wpf-ui-style/tools/LayoutCheck.py" --root "D:\your\project"
+python "$HOME/.agents/skills/wpf-ui-style/tools/LayoutCheck.py" --root "<ProjectRoot>"
 
 # 契约测试（复制到测试项目后）
 dotnet test
@@ -273,11 +274,13 @@ dotnet test
 | 想改什么 | 改哪里 |
 |---|---|
 | 颜色、字体、尺寸兜底值、圆角 | `Theme/Tokens.xaml` |
-| 单一尺寸档（控件高 28 / 行高 26） | `Theme/Density.Medium.xaml` |
+| 紧凑 / 中等 / 宽松三档尺寸 | `Theme/Density.Compact.xaml`、`Density.Medium.xaml`、`Density.Relaxed.xaml` |
+| 默认密度入口 | `Theme/Theme.xaml`（中等）、`Theme.Compact.xaml`、`Theme.Relaxed.xaml` |
 | 控件状态、模板 | `Theme/Controls.xaml`、`Theme/DataControls.xaml` |
 | 强制规则、检查清单 | `SKILL.md` |
 | 状态矩阵 | `docs/02-control-states.md` |
 | 布局/多行文本规则 | `docs/03-layout.md` |
+| 三档密度与切换 | `docs/06-density.md` |
 | 常见错误 | `docs/04-common-pitfalls.md` |
 | 速查与代码片段 | `references/cheatsheet.md`、`references/xaml-snippets.md` |
 | 对比度阈值 | `tools/ContrastCheck.py` 的 `PAIRS` |

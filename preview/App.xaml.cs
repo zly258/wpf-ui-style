@@ -31,6 +31,8 @@ namespace WpfStylePreview
             bool verify = false;
             string shotDir = null;
             string xamlFile = null;
+            string density = null;
+            string theme = null;
             string page = "overview";
             bool json = false;
 
@@ -41,6 +43,8 @@ namespace WpfStylePreview
                     case "-shot": shot = args[++i]; break;
                     case "-scale": scale = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
                     case "-window": which = args[++i]; break;
+                    case "-density": density = args[++i]; break;
+                    case "-theme": theme = args[++i]; break;
                     case "-page": page = args[++i]; break;
                     case "-all": all = true; break;
                     case "-menu": menu = true; break;
@@ -62,6 +66,19 @@ namespace WpfStylePreview
             }
 
             DefaultPage = page;
+
+            // 运行时密度（Compact / Medium / Relaxed），未指定时使用 Theme.xaml 的默认中等档
+            if (!string.IsNullOrWhiteSpace(density))
+            {
+                DensitySwitcher.Apply(density);
+            }
+
+            // 运行时主题（light / dark），深色用于模拟 AutoCAD / Inventor 深色宿主
+            if (!string.IsNullOrWhiteSpace(theme))
+            {
+                ThemeSwitcher.Apply(
+                    string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase));
+            }
 
             // 动态 XAML 渲染模式
             if (!string.IsNullOrEmpty(xamlFile))
@@ -434,7 +451,10 @@ namespace WpfStylePreview
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
-                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+                // 窗口背景不属于 Content，离屏渲染需显式铺底；
+                // 否则深色主题下的透明区域会露出白底。
+                Brush backdrop = window.Background ?? Brushes.White;
+                dc.DrawRectangle(backdrop, null, new Rect(0, 0, w, h));
                 // 注意：RenderTargetBitmap 的 dpiX/dpiY = 96*scale 已经完成
                 // DIP → 像素的换算，这里不能再叠 ScaleTransform（会放大两次）。
                 // VisualBrush 也不能用 AutoLayoutContent=true：它会按设备像素

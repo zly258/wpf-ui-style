@@ -109,11 +109,11 @@
 ### 4.1 图标按钮尺寸矩阵 (IconButton Sizes)
 独立图标按钮（如窗口关闭按钮、工具栏操作、搜索栏清除按钮）须严格遵守以下正方形尺寸规格：
 
-| 样式名 | 按钮尺寸 | 图标尺寸 | 圆角 | 适用场景 |
+| 样式名 | 按钮尺寸（中密度） | 图标尺寸 | 圆角 | 适用场景 |
 |---|---|---|---|---|
 | `Button.Icon.Small` | 24×24 | 14×14 | 2px | 表格行内小操作、搜索框尾部清除 |
-| `Button.Icon` (默认) | 28×28 | 16×16 | 4px | 标准工具条按钮、属性面板操作（与 `ControlHeight` 等高） |
-| `Button.Icon.Large` | 32×32 | 20×20 | 4px | 顶部大工具栏、侧边栏导航入口（与 `ControlHeight.Large` 等高） |
+| `Button.Icon` (默认) | 30×30 | 16×16 | 4px | 标准工具条按钮、属性面板操作（与 `ControlHeight` 等高） |
+| `Button.Icon.Large` | 36×36 | 20×20 | 4px | 顶部大工具栏、侧边栏导航入口（与 `ControlHeight.Large` 等高） |
 
 ### 4.2 图标按钮交互状态规范 (R-ICON-3)
 图标按钮默认应为“幽灵形态”（Ghost/Transparent），当鼠标悬停或激活时才显示底色微反馈：
@@ -226,10 +226,10 @@
 ## 8. 描边式 Ribbon 线性图标 (Monoline Ribbon Icons)
 
 Material Symbols 是**填充式 (Fill)** 几何；Ribbon 工具条有时需要**等宽描边 (Stroke)** 的极简线性图标。
-这类图标按下表规范手写或由外部工具生成，
+这类图标由配套技能 [`skills/ribbon-icon-generator/`](../skills/ribbon-icon-generator/SKILL.md) 统一生成，
 两者可以共存，但**同一个图标组内不得混用**。
 
-| 维度 | Material Symbols（本仓库默认） | Ribbon 线性 |
+| 维度 | Material Symbols（本仓库默认） | Ribbon 线性（配套技能） |
 |---|---|---|
 | 渲染方式 | `Fill` + 闭合几何 | `Stroke` + `StrokeThickness=2` |
 | 网格 | 24×24，末尾 `M0,0 L24,24` 锚点 | 24×24，`Stretch=None` + 固定 24×24 画布 |
@@ -240,3 +240,12 @@ Material Symbols 是**填充式 (Fill)** 几何；Ribbon 工具条有时需要**
 **为什么不用边界锚点**：描边图标若追加 `M0,0 L24,24` 会真的画出一条对角线。
 因此改为在 `Style` 里固定 `Width/Height=24`、`Stretch=None`，让 Path 占满 24×24 布局槽位，
 再由外层 `Viewbox` 等比缩放到 `Icon.Size.*`，同样保证小图形不会被放大。
+
+生成与校验：
+
+```bash
+python skills/ribbon-icon-generator/tools/IconGen.py check --strict
+python skills/ribbon-icon-generator/tools/IconGen.py xaml --out samples/RibbonIcons.xaml
+python skills/ribbon-icon-generator/tools/IconGen.py preview --out preview/icons.html
+```
+
