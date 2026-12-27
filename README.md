@@ -1,6 +1,6 @@
 <h1 align="center">WPF UI Skills</h1>
 
-<p align="center">A WPF/XAML design system, compact Material Design 3 theme, AI coding skill, and automated verification toolkit for desktop tools and engineering plugins.</p>
+<p align="center"><b>Build consistent, compact engineering desktop UIs with WPF/XAML resource dictionaries and AI coding skills: layout rules, state contracts, previews and automated checks.</b></p>
 
 <p align="center">
   <a href="./README.md">English</a> | <a href="./README.zh-CN.md">简体中文</a>

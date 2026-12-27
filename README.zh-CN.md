@@ -1,6 +1,6 @@
 <h1 align="center">WPF UI Skills</h1>
 
-<p align="center">面向桌面工具与工程插件的 WPF/XAML 视觉规范、Material Design 3 扁平紧凑主题、AI 编码技能与自动化校验工具集。</p>
+<p align="center"><b>用 WPF 资源字典和 AI Skills 快速实现统一、紧凑的工程软件界面：布局防截断、状态契约、交互预览及自动验证。</b></p>
 
 <p align="center">
   <a href="./README.md">English</a> | <a href="./README.zh-CN.md">简体中文</a>
