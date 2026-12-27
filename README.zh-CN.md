@@ -25,26 +25,18 @@
 
 ## 架构概览
 
-```text
-┌────────────────────────────────────────────────────────────────────────────┐
-│                        AI 技能与规范层 (Skill & Docs)                       │
-│   SKILL.md   │   install.ps1   │   docs/   │   references/              │
-└────────────────────────────────────┬───────────────────────────────────────┘
-                                     │ 指导与配置
-                                     ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         主题资源层 (Theme/)                                 │
-│  Theme.xaml                                                                 │
-│    Tokens.xaml ──▶ Controls / DataControls / Icons / Extras ──▶ Density.Medium │
-└───────────────────┬───────────────────────────────────────┬────────────────┘
-                    │ 通过 ResourceDictionary 链接           │ 接受校验
-                    ▼                                       ▼
-┌───────────────────────────────────────┐   ┌────────────────────────────────┐
-│       可运行案例中心 (preview/)        │   │       自动化验证门禁            │
-│  MainWindow + CaseCatalog (10 案例页) │◀──│  LayoutCheck.py (XAML 规则)    │
-│  UiTestEngine                         │   │  ContrastCheck.py (WCAG AA)    │
-│  离屏渲染 PNG 与交互点击测试运行器      │   │  UiTest.py + xUnit tests/      │
-└───────────────────────────────────────┘   └────────────────────────────────┘
+```mermaid
+flowchart TB
+    AI["SKILL.md 与设计规范"]
+    Theme["Theme.xaml / 主题令牌"]
+    Controls["WPF 控件与密度"]
+    Preview["预览案例中心"]
+    QA["布局、对比度与 UI 测试"]
+    AI --> Theme
+    Theme --> Controls
+    Controls --> Preview
+    Controls --> QA
+    Preview --> QA
 ```
 
 - **资源合并顺序**：`Tokens.xaml` 提供唯一色值、字体、圆角与兜底尺寸；各控件字典（`Controls.xaml`、`DataControls.xaml`、`Icons.xaml`、`Extras.xaml`）通过 `{DynamicResource Layout.*}` 读取尺寸；`Density.Medium.xaml` 放在最后合并，提供唯一尺寸档。

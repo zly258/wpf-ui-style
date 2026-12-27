@@ -25,26 +25,18 @@
 
 ## Architecture
 
-```text
-┌────────────────────────────────────────────────────────────────────────────┐
-│                        AI Skill & Specification Layer                      │
-│   SKILL.md   │   install.ps1   │   docs/   │   references/              │
-└────────────────────────────────────┬───────────────────────────────────────┘
-                                     │ guides & configures
-                                     ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         Theme Resource Layer (Theme/)                      │
-│  Theme.xaml                                                                 │
-│    Tokens.xaml ──▶ Controls / DataControls / Icons / Extras ──▶ Density.Medium │
-└───────────────────┬───────────────────────────────────────┬────────────────┘
-                    │ linked via ResourceDictionary         │ validated by
-                    ▼                                       ▼
-┌───────────────────────────────────────┐   ┌────────────────────────────────┐
-│       Preview Case Center (preview/)  │   │   Automated Verification Gate  │
-│  MainWindow + CaseCatalog (10 views)  │◀──│  LayoutCheck.py (XAML rules)   │
-│  UiTestEngine                         │   │  ContrastCheck.py (WCAG AA)    │
-│  Off-screen PNG & click-state runner  │   │  UiTest.py + xUnit tests/      │
-└───────────────────────────────────────┘   └────────────────────────────────┘
+```mermaid
+flowchart TB
+    AI["SKILL.md and design rules"]
+    Theme["Theme.xaml / tokens"]
+    Controls["WPF controls and density"]
+    Preview["Preview case center"]
+    QA["Layout, contrast and UI tests"]
+    AI --> Theme
+    Theme --> Controls
+    Controls --> Preview
+    Controls --> QA
+    Preview --> QA
 ```
 
 - **Resource merge order**: `Tokens.xaml` provides colors, typography, radii, and fallback sizes. Control dictionaries (`Controls.xaml`, `DataControls.xaml`, `Icons.xaml`, `Extras.xaml`) resolve sizing through `{DynamicResource Layout.*}`, and `Density.Medium.xaml` is merged last and holds the single size profile.
