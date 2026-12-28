@@ -186,18 +186,22 @@ python tools/UiTest.py --all --test-clicks
 
 ## Commands
 
+**Security:** Review source and referenced assets before running scripts, builds or tests; they can execute code. External XAML is trusted-code execution, not a sandbox. Only use the explicit trust flag after the user authorizes that reviewed file; otherwise use the static layout check.
+
+
+
 | Task | Command | Notes |
 |---|---|---|
 | Detect local AI clients | `pwsh ./install.ps1 -Detect` | Lists installed clients and stale skill installations |
-| Install skill globally | `pwsh ./install.ps1 -Scope Global -Clients auto` | Installs to verified local clients and cleans stale files |
-| Clean stale client installs | `pwsh ./install.ps1 -Cleanup` | Removes only files written by this skill |
+| Install skill globally | `pwsh ./install.ps1 -Scope Global -Clients auto` | Installs to verified local clients; does not clean by default |
+| Clean stale client installs | `pwsh ./install.ps1 -Cleanup` | Removes only unchanged manifest-owned files; use -DryRun to preview |
 | Run layout anti-pattern check | `python tools/LayoutCheck.py --root . --theme-dir Theme` | Exits non-zero on errors; add `--strict` to fail on warnings |
 | Run WCAG contrast check | `python tools/ContrastCheck.py` | Verifies foreground/background pairs defined in `Theme/Tokens.xaml` |
 | Run PowerShell check wrappers | `pwsh ./tools/LayoutCheck.ps1 -Root "D:/Demo/YourApp"` | Auto-detects `py -3` / `python3` / `python`; same for `ContrastCheck.ps1` |
 | Run xUnit contract tests | `dotnet test tests/WpfStyleContractTests.csproj` | Verifies theme token and style invariants |
 | Launch Preview Case Center | `dotnet run --project preview` | Supports `-window`, `-page`, `-shot`, `-scale`, `-all`, `-theme` |
 | Run UI click-state tests | `python tools/UiTest.py --all --test-clicks` | Off-screen renders views, simulates clicks, and asserts state transitions |
-| Render a single XAML file | `python tools/UiTest.py --xaml preview/Views/SafeFormView.xaml --shot .tmp-shots/verify.png` | Dynamically loads and renders a XAML view to PNG |
+| Render a single XAML file | `python tools/UiTest.py --trust-xaml --xaml preview/Views/SafeFormView.xaml --shot .tmp-shots/verify.png` | Dynamically loads and renders a XAML view to PNG |
 
 ## Configuration and Integrations
 
@@ -245,3 +249,7 @@ Three density profiles: `Theme/Density.Compact.xaml` (compact), `Theme/Density.M
 | Preview app | Preview Case Center views and CLI options | [preview/README.md](./preview/README.md) |
 | Verification scripts | Script architecture, exit codes, and `LayoutCheck` / `UiTest` options | [tools/README.md](./tools/README.md) |
 | Third-party notices | Apache 2.0 attribution for Google Material Symbols geometries in `Theme/Icons.xaml` | [NOTICE.md](./NOTICE.md) |
+
+## License
+
+Original repository code and documentation are licensed under [MIT](./LICENSE). Third-party material, vendor SDKs and trademarks remain subject to their respective terms. See [NOTICE.md](./NOTICE.md) for Apache-2.0 icon data.

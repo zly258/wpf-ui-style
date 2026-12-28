@@ -1,5 +1,8 @@
 # 07. 测试与验证
 
+**安全边界：** 本地脚本、dotnet 编译/测试及动态 XAML 渲染可能执行代码。必须审查源文件及引用，获明确授权后运行；外部 XAML 不可信时只做静态布局检查，不添加信任参数，动态加载不是沙箱。
+
+
 样式问题不能只靠“看起来还行”。本规范提供三层验证：
 
 1. **对比度脚本**：自动检查颜色组合。
@@ -116,8 +119,8 @@ pwsh ./tools/UiTest.ps1 -Window editable-table -TestClicks
 # 2. 执行交互点击并保存每一步的对比状态快照（Before/After 对比图片）
 pwsh ./tools/UiTest.ps1 -Window wizard -TestClicks -ShotDir shots/wizard
 
-# 3. 动态加载渲染外部任意 XAML 界面（无需编译整个业务工程）并执行布局静态自检
-pwsh ./tools/UiTest.ps1 -Xaml "D:/Demo/YourApp\MainWindow.xaml" -Shot "shots\preview.png"
+# 3. 动态加载渲染外部已审查并获明确授权的 XAML 界面（无需编译整个业务工程）并执行布局静态自检
+pwsh ./tools/UiTest.ps1 -TrustXaml -Xaml "D:/Demo/YourApp\MainWindow.xaml" -Shot "shots\preview.png"
 
 # 4. 批量运行所有核心窗口的交互与点击测试，输出结构化 JSON 报表供 CI/Agent 自动化消费
 pwsh ./tools/UiTest.ps1 -All -TestClicks -Json
@@ -127,7 +130,7 @@ pwsh ./tools/UiTest.ps1 -All -TestClicks -Json
 - **模拟真实点击与联动**：自动触发 `ButtonBase.ClickEvent`、`Command`、`ToggleButton`、`ComboBox` 下拉项选择；
 - **状态机断言**：断言点击后文字更新（如 `已选中 8 项`）、按钮启用禁用状态（`IsEnabled`）、行数变化、向导步骤推进；
 - **无障碍与热区自检**：自动扫描整个可视树，检查可交互按钮尺寸（>=20px）、检查省略文本 `ToolTip` 配套；
-- **动态解析渲染**：支持向 `-Xaml` 传入任意未编译的 XAML 窗口或用户控件，自动注入设计系统资源并导出高清截图。
+- **动态解析渲染**：支持向 `-Xaml` 传入已审查且明确授权的未编译 XAML 窗口或用户控件，自动注入设计系统资源并导出高清截图。
 
 
 ---

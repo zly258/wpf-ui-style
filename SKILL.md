@@ -1,6 +1,7 @@
 ---
 name: wpf-ui-style
 description: Apply and audit the WPF UI Skills style system (tokens, three-level density, control states, layout, contrast, automated checks). Use when creating or modifying WPF/XAML windows, styles, resource dictionaries, themes, buttons, inputs, lists, data grids, dialogs, tabs, or when auditing XAML layout, contrast, and truncation issues. 适用于：WPF 视觉与交互规范、紧凑/中等/宽松三档密度、默认 12px 正文 / 30px 控件高 / 28px 表格行高、防截断表单、TabControl 防高度跳变、前景背景状态契约、对比度与布局自动化检查脚本。
+license: MIT
 ---
 
 # WPF UI Skills
@@ -15,7 +16,7 @@ description: Apply and audit the WPF UI Skills style system (tokens, three-level
 2. **状态契约 (Explicit States)**：改 `Background` 必须显式声明 `Foreground`；禁用态严禁使用 `Opacity`；浅底必须配深字。
 3. **无截断与无遮挡 (No Truncation / No Occlusion)**：内容决定尺寸，弹性容器约束，防 DPI 缩放破坏；任何文本截断必须配 `ToolTip`。
 4. **无要求不用图标 (No Gratuitous Icons)**：默认采用清晰纯文本。没有明确要求使用图标时，一律不添加装饰性图标；纯图标按钮必须提供 `ToolTip`。
-5. **脚本自动化闭环 (Scripted Quality Gate)**：改动后必须运行 Python 静态检查、xUnit 契约测试与真实 WPF 离屏渲染截图验证。
+5. **脚本自动化闭环 (Scripted Quality Gate)**：改动后应在用户授权范围内运行 Python 静态检查、xUnit 契约测试与真实 WPF 离屏渲染；未执行的检查不得声称通过。
 
 ---
 
@@ -197,7 +198,7 @@ description: Apply and audit the WPF UI Skills style system (tokens, three-level
 
 ## 自动化验证流水线 (Verification Pipeline)
 
-AI 与开发者在交付任何 WPF 改动前，必须依次执行以下自动化检查：
+先进行只读源码和静态检查。运行工具前核验来源与当前项目范围；安装、覆盖、清理、联网恢复依赖、编译、测试和动态渲染可能执行项目代码或修改文件，仅在用户明确授权范围内执行，不自动安装工具或扩大权限。未经授权跳过执行型步骤并报告未验证。动态 XAML 会实例化对象及引用，非安全沙箱；不得加载不可信 XAML，只有用户明确授权已审查的文件时才使用 --trust-xaml。
 
 ```bash
 # 1. 静态布局与反模式检查（必须 0 Error；同时校验密度档案完整性与 DynamicResource 接线）
@@ -217,7 +218,7 @@ dotnet build preview/WpfStylePreview.csproj
 python tools/UiTest.py --all --test-clicks
 
 # 6. 动态渲染指定 XAML 界面并执行规范自检
-python tools/UiTest.py --xaml preview/Views/SafeFormView.xaml --shot .tmp-shots/verify.png
+python tools/UiTest.py --trust-xaml --xaml preview/Views/SafeFormView.xaml --shot .tmp-shots/verify.png
 ```
 
 ---

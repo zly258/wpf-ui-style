@@ -119,7 +119,7 @@ pwsh ./install.ps1 -Cleanup
 `-Clients auto` 只安装到“软件确实存在”的客户端：检测 PATH 上的可执行文件、仍含
 exe 的程序安装目录、Windows 卸载注册表/MSIX 安装记录，以及配置目录近 90 天内
 （`-MaxAgeDays` 可调）的真实写入。卸载后残留的旧配置目录、或早期 `-Clients all`
-留下的本技能文件，会被视为残留并在安装时自动清理。
+留下的本技能文件，可先用 -Cleanup -DryRun 检查；仅显式 -Cleanup 删除经所有权清单验证且未修改的安装。旧安装、备份及用户修改保留。
 
 手动安装（任选其一）：
 
@@ -491,3 +491,7 @@ Skill 会按以下顺序工作：
 - [矢量图标系统](docs/09-icon-system.md)
 - [速查表](references/cheatsheet.md)
 - [可复制 XAML 片段](references/xaml-snippets.md)
+
+## 许可证
+
+仓库原创代码和文档采用 [MIT 许可证](./LICENSE)。第三方材料、厂商 SDK 与商标仍遵循各自的授权条款。 Google 图标数据仍遵循 Apache-2.0，见 [NOTICE.md](./NOTICE.md)。

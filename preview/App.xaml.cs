@@ -35,6 +35,7 @@ namespace WpfStylePreview
             string theme = null;
             string page = "overview";
             bool json = false;
+            bool trustXaml = false;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -54,9 +55,19 @@ namespace WpfStylePreview
                     case "-verify":
                     case "-v": verify = true; break;
                     case "-shot-dir": shotDir = args[++i]; break;
+                    case "-trust-xaml":
+                    case "-TrustXaml": trustXaml = true; break;
+                    case "-Xaml":
                     case "-xaml": xamlFile = args[++i]; break;
                     case "-json": json = true; break;
                 }
+            }
+
+            if (!string.IsNullOrEmpty(xamlFile) && !trustXaml)
+            {
+                Console.Error.WriteLine("External XAML can execute code. Review source/references and explicitly authorize -trust-xaml first.");
+                Environment.Exit(2);
+                return;
             }
 
             // 处于 CLI 测试、离屏渲染或交互自检模式时，全面静默 MessageBox
@@ -84,7 +95,7 @@ namespace WpfStylePreview
             if (!string.IsNullOrEmpty(xamlFile))
             {
                 string targetShot = shot ?? "shots/xaml_rendered.png";
-                var xamlReport = UiTestEngine.RenderDynamicXamlFile(xamlFile, targetShot, scale);
+                var xamlReport = UiTestEngine.RenderDynamicXamlFile(xamlFile, targetShot, scale, trustXaml);
                 UiTestEngine.OutputReport(xamlReport, json);
                 Console.Out.Flush();
                 Environment.Exit(xamlReport.Success ? 0 : 1);

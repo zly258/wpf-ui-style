@@ -4,13 +4,14 @@
     WPF UI 渲染、交互点击测试与视觉规范自检工具脚本。
 
 .DESCRIPTION
+    仅对已审查且获明确授权的 XAML 使用 -TrustXaml。动态加载可能执行代码。
     薄包装脚本：探测 py -3 -> python3 -> python 并转调 tools/UiTest.py。
     如未找到 Python 3，则回退调用 dotnet 驱动 preview/WpfStylePreview。
 
 .EXAMPLE
     pwsh ./tools/UiTest.ps1 -Window editable-table -TestClicks
     pwsh ./tools/UiTest.ps1 -Window wizard -TestClicks -ShotDir shots/wizard
-    pwsh ./tools/UiTest.ps1 -Xaml "preview/Views/SafeFormView.xaml" -Shot "shots/safeform.png"
+    pwsh ./tools/UiTest.ps1 -TrustXaml -Xaml "preview/Views/SafeFormView.xaml" -Shot "shots/safeform.png"
     pwsh ./tools/UiTest.ps1 -All -TestClicks
     pwsh ./tools/UiTest.ps1 -List
 #>

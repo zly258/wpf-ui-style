@@ -4,7 +4,7 @@
 WPF UI 自动化渲染、交互点击测试与视觉规范自检工具。
 
 支持能力：
-1. 离屏/动态渲染任意 XAML 窗口或 UserControl 为高清 PNG 图片；
+1. 离屏/动态渲染明确可信的 XAML 窗口或 UserControl 为高清 PNG 图片；
 2. 自动化模拟用户交互点击（按钮、复选框、下拉框、选项卡、折叠面板等）；
 3. 验证点击后的状态迁移与数据联动，并支持保存分步交互快照；
 4. 静态检查 UI 元素规范（触控点击热区、文本截断 ToolTip 配套等）；
@@ -13,7 +13,7 @@ WPF UI 自动化渲染、交互点击测试与视觉规范自检工具。
 使用示例：
   python tools/UiTest.py --window editable-table --test-clicks
   python tools/UiTest.py --window wizard --test-clicks --shot-dir shots/wizard
-  python tools/UiTest.py --xaml preview/Views/SafeFormView.xaml --shot shots/safeform.png
+  python tools/UiTest.py --trust-xaml --xaml preview/Views/SafeFormView.xaml --shot shots/safeform.png
   python tools/UiTest.py --all --test-clicks
   python tools/UiTest.py --list
 """
@@ -71,6 +71,9 @@ def find_project_file():
 
 
 def run_test(args):
+    if args.xaml and not args.trust_xaml:
+        print("ERROR: 外部 XAML 可能执行代码。请先审查来源及引用，并经用户明确授权后加 --trust-xaml；否则使用静态布局检查。", file=sys.stderr)
+        return 2
     dotnet = find_dotnet()
     if not dotnet:
         print("ERROR: 未找到 .NET SDK (dotnet)。UI 渲染与交互测试需要 .NET 8 SDK。", file=sys.stderr)
@@ -100,7 +103,7 @@ def run_test(args):
         cmd.append("-json")
 
     if args.xaml:
-        cmd.extend(["-xaml", str(args.xaml)])
+        cmd.extend(["-trust-xaml", "-xaml", str(args.xaml)])
         if args.shot:
             cmd.extend(["-shot", str(args.shot)])
         res = subprocess.run(cmd)
@@ -154,7 +157,8 @@ def main():
     parser.add_argument("-w", "--window", "-Window", dest="window", type=str, help="指定待测窗口名称（参见 --list）")
     parser.add_argument("-c", "--test-clicks", "-TestClicks", dest="test_clicks", action="store_true", help="执行交互点击测试，模拟按钮/复选/下拉并断言状态迁移")
     parser.add_argument("-v", "--verify", "-Verify", dest="verify", action="store_true", help="执行视觉树布局规范与可访问性静态检查")
-    parser.add_argument("-x", "--xaml", "-Xaml", dest="xaml", type=str, help="动态加载并渲染外部任意 XAML 文件（Window/UserControl）")
+    parser.add_argument("-x", "--xaml", "-Xaml", dest="xaml", type=str, help="动态加载并渲染已审查并明确授权的 XAML 文件（Window/UserControl）")
+    parser.add_argument("--trust-xaml", "-TrustXaml", "-trust-xaml", action="store_true", help="确认已审查 XAML 来源、引用和代码执行风险，并授权动态加载")
     parser.add_argument("-s", "--shot", "-Shot", dest="shot", type=str, help="指定最终渲染截图输出路径（如 shots/out.png）")
     parser.add_argument("-d", "--shot-dir", "-ShotDir", dest="shot_dir", type=str, help="指定分步交互快照目录（每次点击保存一张状态对比图）")
     parser.add_argument("--scale", "-Scale", dest="scale", type=float, default=1.0, help="渲染缩放比例（默认 1.0，如 1.5 或 2.0 高清输出）")

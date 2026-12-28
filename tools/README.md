@@ -1,5 +1,8 @@
 # tools 目录说明
 
+**安全边界：** 本地脚本、dotnet 编译/测试及动态 XAML 渲染可能执行代码。必须审查源文件及引用，获明确授权后运行；外部 XAML 不可信时只做静态布局检查，不添加信任参数，动态加载不是沙箱。
+
+
 ## 1. 脚本分工
 
 | 文件 | 语言 | 职责 |
@@ -48,8 +51,8 @@ pwsh ./tools/UiTest.ps1 -Window editable-table -TestClicks
 # 2. 交互测试并分步保存每次点击后的状态快照图片（Before/After 对比）
 pwsh ./tools/UiTest.ps1 -Window wizard -TestClicks -ShotDir shots/wizard
 
-# 3. 动态加载渲染外部任意 XAML 窗口/用户控件为高清图片
-pwsh ./tools/UiTest.ps1 -Xaml "D:/Demo/YourApp\MainWindow.xaml" -Shot "shots\preview.png"
+# 3. 动态加载渲染外部已审查并获明确授权的 XAML 窗口/用户控件为高清图片
+pwsh ./tools/UiTest.ps1 -TrustXaml -Xaml "D:/Demo/YourApp\MainWindow.xaml" -Shot "shots\preview.png"
 
 # 4. 自动化执行 UI 规范与点击热区静态检查（支持输出 JSON 供 CI/Agent 读取）
 pwsh ./tools/UiTest.ps1 -Window all -TestClicks -Json

@@ -698,10 +698,14 @@ namespace WpfStylePreview
         }
 
         /// <summary>
-        /// 动态解析渲染任意外部 XAML 文件为高清 PNG
+        /// 动态解析经人工审查和显式授权的外部 XAML 文件为高清 PNG
         /// </summary>
-        public static WindowTestReport RenderDynamicXamlFile(string xamlPath, string outPath, double scale)
+        public static WindowTestReport RenderDynamicXamlFile(string xamlPath, string outPath, double scale, bool trustXaml = false)
         {
+            // Trust consent is required at the actual code-loading boundary;
+            // removing x:Class is not a sandbox or a security validation.
+            if (!trustXaml)
+                throw new InvalidOperationException("Dynamic XAML loading requires explicit trust authorization.");
             if (!File.Exists(xamlPath))
                 throw new FileNotFoundException($"未找到指定的 XAML 文件：{xamlPath}");
 

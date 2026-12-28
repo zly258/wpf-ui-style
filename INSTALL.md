@@ -61,8 +61,8 @@ pwsh ./install.ps1 -Cleanup -DryRun
 | `-Source` | 脚本所在目录 | 技能源目录 |
 | `-Force` | 关闭 | 覆盖已有技能/规则文件；共享文件会先备份 |
 | `-DryRun` | 关闭 | 只打印动作，不写文件 |
-| `-Cleanup` | 关闭 | 删除“客户端未安装”的残留技能/规则文件；单独使用时只清理、不安装 |
-| `-NoCleanup` | 关闭 | `-Clients auto` 下跳过自动清理 |
+| `-Cleanup` | 关闭 | 仅删除有所有权清单且内容未修改的残留；单独使用时只清理、不安装 |
+| `-NoCleanup` | 关闭 | 兼容选项：即使传入 -Cleanup 也跳过清理 |
 | `-MaxAgeDays` | `90` | 配置目录里最近一次真实写入距今超过该天数即视为残留 |
 | `-Detect` | — | 列出本机检测到的客户端后退出 |
 | `-List` | — | 列出所有支持的客户端和路径后退出 |
@@ -86,8 +86,7 @@ pwsh ./install.ps1 -Detect
 pwsh ./install.ps1 -Cleanup
 ```
 
-`auto` 安装时默认会顺带执行同样的清理，因此不会再往不存在的客户端里写文件；
-需要保留残留目录时加 `-NoCleanup`。如果本机一个客户端都没检测到，会回退到通用
+`auto` 安装不再删除残留。显式运行 `-Cleanup -DryRun` 预览并确认后再运行 `-Cleanup`。旧版本无清单的安装、任何用户修改、共享规则、备份及父目录默认保留。如果本机一个客户端都没检测到，会回退到通用
 `agents`（`~/.agents/skills`）。
 
 `auto` 会优先安装到客户端的原生 skill 目录；如果同时检测到通用 `agents`
@@ -295,6 +294,8 @@ pwsh ./install.ps1 -Scope Both -Clients all -Force
 ---
 
 ## 9. 卸载
+
+以下手动卸载命令会删除指定目录/文件。先逐项核对实际路径和内容、保留用户修改及备份并获明确授权；不得由 Agent 根据同名目录自动执行。
 
 ### 删除 skill 目录
 

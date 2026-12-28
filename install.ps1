@@ -45,10 +45,10 @@
 
 .PARAMETER Cleanup
     Remove this skill's artifacts from clients that are not installed on this
-    machine. Implied by -Clients auto unless -NoCleanup is passed.
+    machine. Explicit opt-in only. Only unchanged, manifest-owned items are removed.
 
 .PARAMETER NoCleanup
-    Skip the automatic cleanup pass under -Clients auto.
+    Compatibility flag: skip cleanup even if -Cleanup is supplied.
 
 .PARAMETER Detect
     List detected clients and exit. A client counts as installed when its
@@ -86,6 +86,7 @@ param(
 
     [string]$Root = (Get-Location).Path,
 
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$')]
     [string]$SkillName = 'wpf-ui-style',
 
     [string]$Source = '',
@@ -502,9 +503,77 @@ function Resolve-TargetPath {
     return [IO.Path]::GetFullPath($value)
 }
 
+# Ownership is recorded beside newly created artifacts, not inferred from names.
+# The digest binds the exact location, file bytes and directory inventory.
+# Older installs, modified trees, ambiguous paths and backups are preserved.
+function Test-PlainPath {
+    param([string]$Path)
+    $current = [IO.Path]::GetFullPath($Path)
+    while ($current) {
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        $parent = Split-Path -Parent $current
+        if (-not $parent -or $parent -eq $current) { break }
+        $current = $parent
+    }
+    return $true
+}
+
+function Get-ArtifactDigest {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path) -or -not (Test-PlainPath $Path)) { return $null }
+    $item = Get-Item -LiteralPath $Path -Force
+    if (-not $item.PSIsContainer) { return 'file:' + (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
+    $root = $item.FullName
+    $queue = New-Object System.Collections.Queue
+    $queue.Enqueue($item)
+    $rows = @()
+    while ($queue.Count -gt 0) {
+        $dir = $queue.Dequeue()
+        foreach ($child in @(Get-ChildItem -LiteralPath $dir.FullName -Force -ErrorAction Stop)) {
+            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { return $null }
+            $rel = $child.FullName.Substring($root.Length).TrimStart('\', '/').Replace('\','/')
+            if ($child.PSIsContainer) {
+                $rows += [pscustomobject]@{ Path = $rel; Kind = 'directory'; Hash = '' }
+                $queue.Enqueue($child)
+            } else {
+                $rows += [pscustomobject]@{ Path = $rel; Kind = 'file'; Hash = (Get-FileHash -LiteralPath $child.FullName -Algorithm SHA256).Hash }
+            }
+        }
+    }
+    $json = ConvertTo-Json -InputObject @($rows | Sort-Object Path, Kind) -Depth 3 -Compress
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return 'tree:' + [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($json))).Replace('-','') }
+    finally { $sha.Dispose() }
+}
+
+function Get-OwnerRecordPath { param([string]$Path) return "$Path.wpf-ui-style-owner.json" }
+
+function Test-OwnedArtifact {
+    param([string]$Path)
+    try {
+        $record = Get-OwnerRecordPath $Path
+        if (-not (Test-Path -LiteralPath $record -PathType Leaf) -or -not (Test-PlainPath $record)) { return $false }
+        $data = Get-Content -LiteralPath $record -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($data.Installer -cne 'wpf-ui-style-v1' -or $data.Path -cne [IO.Path]::GetFullPath($Path)) { return $false }
+        $digest = Get-ArtifactDigest $Path
+        return ($null -ne $digest -and $data.Digest -ceq $digest)
+    } catch { return $false }
+}
+
+function Write-OwnerRecord {
+    param([string]$Path)
+    $digest = Get-ArtifactDigest $Path
+    if (-not $digest) { return }
+    $record = Get-OwnerRecordPath $Path
+    if (-not (Test-PlainPath $record)) { throw "Unsafe owner record path: $record" }
+    $json = @{ Installer = 'wpf-ui-style-v1'; Path = [IO.Path]::GetFullPath($Path); Digest = $digest } | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($record, $json, (New-Object Text.UTF8Encoding($false)))
+}
+
 function Backup-File {
     param([string]$Path, [string]$BackupRoot)
-    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N')
     if ($BackupRoot) {
         # Skill folders live inside a directory the client scans for skills.
         # A sibling "<name>.bak-<stamp>" folder would be picked up as a stale
@@ -519,36 +588,8 @@ function Backup-File {
     # folder and a failed reinstall cannot be rolled back.
     Copy-Item -LiteralPath $Path -Destination $backup -Recurse -Force
 
-    # Keep only the newest few backups of the same target; older ones pile up
-    # in the client's rule directory and clutter it.
-    $dir = Split-Path -Parent $Path
-    $leaf = Split-Path -Leaf $Path
-    $siblings = Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like ($leaf + '.bak-*') } |
-        Sort-Object Name -Descending
-    for ($i = 3; $i -lt $siblings.Count; $i++) {
-        Remove-Item -LiteralPath $siblings[$i].FullName -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
+    # Retain old backups. Names alone do not prove ownership.
     return $backup
-}
-
-# Removes stale skill-folder backups left by older installer versions.
-# Such folders sit next to the real skill and get advertised as outdated skills.
-function Remove-StaleSkillBackups {
-    param([string]$SkillsRoot, [string]$Name, [bool]$Preview)
-
-    if (-not (Test-Path -LiteralPath $SkillsRoot)) { return @() }
-    $stale = Get-ChildItem -LiteralPath $SkillsRoot -Directory -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like ($Name + '.bak-*') }
-    $removed = @()
-    foreach ($dir in $stale) {
-        if (-not $Preview) {
-            Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue
-        }
-        $removed += $dir.FullName
-    }
-    return $removed
 }
 
 # Directories that must never be copied into an installed skill folder.
@@ -561,11 +602,11 @@ $script:SkillCopyExcludeDirs = @('.git', '.vs', '.idea', 'bin', 'obj', '__pycach
 function Copy-SkillTree {
     param([string]$SourcePath, [string]$TargetPath)
 
-    $sourceRoot = (Resolve-Path -LiteralPath $SourcePath).ProviderPath.TrimEnd('\')
+    $sourceRoot = (Resolve-Path -LiteralPath $SourcePath).ProviderPath.TrimEnd('\', '/')
     New-Item -ItemType Directory -Force -Path $TargetPath | Out-Null
 
     foreach ($file in Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Force) {
-        $relative = $file.FullName.Substring($sourceRoot.Length).TrimStart('\')
+        $relative = $file.FullName.Substring($sourceRoot.Length).TrimStart('\', '/')
         $parts = $relative -split '[\\/]'
         $excluded = $false
         for ($i = 0; $i -lt $parts.Count - 1; $i++) {
@@ -575,7 +616,7 @@ function Copy-SkillTree {
             }
         }
         if ($excluded) { continue }
-        if ($file.Name -like '*.bak-*' -or $file.Name -like '*.user') { continue }
+        if ($file.Name -like '*.bak-*' -or $file.Name -like '*.user' -or $file.Name -like '*.wpf-ui-style-owner.json') { continue }
 
         $destination = Join-Path $TargetPath $relative
         $destinationDir = Split-Path -Parent $destination
@@ -601,17 +642,17 @@ function Copy-SkillFolder {
     if ([string]::Equals($target, $SourcePath, [StringComparison]::OrdinalIgnoreCase)) {
         return @{ Status = 'SKIP'; Detail = 'target is the source folder' }
     }
-    if ($target.StartsWith($SourcePath.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    if ($target.StartsWith($SourcePath.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
         return @{ Status = 'SKIP'; Detail = 'target is inside source' }
     }
 
-    # Clear backups that older installer versions left inside the skills root.
-    $null = Remove-StaleSkillBackups $TargetPath $Name $Preview
+    if (-not (Test-PlainPath $target)) { throw "Unsafe install target: $target" }
 
     if (Test-Path -LiteralPath $target) {
         if (-not $Overwrite) {
             return @{ Status = 'SKIP'; Detail = 'exists (use -Force to overwrite)' }
         }
+        if (-not (Get-ArtifactDigest $target)) { throw "Unsafe or unreadable existing skill tree: $target" }
         if (-not $Preview) {
             $backup = Backup-File $target $BackupRoot
             Remove-Item -LiteralPath $target -Recurse -Force
@@ -717,9 +758,9 @@ Non-negotiable rules:
 5. Multiline TextBox and Grid: no forced MinHeight (no MinHeight >= 180). Forms use `Height="Auto"` +
    `VerticalAlignment="Top"`; tables/logs/comparison panels use `VerticalAlignment="Stretch"` in a dedicated
    `Grid` `*` row. Only logs/lists/tables/ScrollViewer may occupy a `*` row. Never use `Height="*"` on a control.
-6. Before finishing, run `{{SKILL_PATH}}/tools/ContrastCheck.ps1`,
+6. After explicitly authorizing local script execution, run `{{SKILL_PATH}}/tools/ContrastCheck.ps1`,
    `{{SKILL_PATH}}/tools/LayoutCheck.ps1 -Root <project>`, and
-   `{{SKILL_PATH}}/tools/UiTest.ps1 -Window editable-table -TestClicks`.
+   `{{SKILL_PATH}}/tools/UiTest.ps1 -Window editable-table -TestClicks` only after reviewing and obtaining permission to execute the project (dotnet run). Otherwise report runtime checks as not run.
 7. No truncation, no occlusion: label columns use `Width="Auto"` + `MinWidth`, input columns
    use `Width="*"` + `MinWidth` (never a hardcoded `Width` on a TextBox); every ellipsis needs a
    `ToolTip`; form dialogs use `SizeToContent="Height"` + `MinHeight` with a single `ScrollViewer`,
@@ -792,7 +833,7 @@ Key rules:
 - No truncation, no occlusion: label columns `Auto` + `MinWidth`, input columns `*` + `MinWidth`,
   ellipsis always with a `ToolTip`, window `SizeToContent="Height"` + one `ScrollViewer`,
   bottom action bar on its own row, no negative `Margin` and no `Canvas` layout.
-- Run `{{SKILL_PATH}}/tools/ContrastCheck.ps1` and
+- After explicitly authorizing local script execution, run `{{SKILL_PATH}}/tools/ContrastCheck.ps1` and
   `{{SKILL_PATH}}/tools/LayoutCheck.ps1 -Root <project>` before finishing.
 <!-- END wpf-ui-style -->
 '@
@@ -811,29 +852,11 @@ $script:SharedRuleNames = @('AGENTS.md', 'CONVENTIONS.md', 'copilot-instructions
 function Test-InstallerArtifact {
     param([string]$Path)
 
-    $leaf = Split-Path -Leaf $Path
-    $base = $leaf -replace '\.bak-\d{8}-\d{6}$', ''
-
-    if ($base -eq $SkillName) {
-        return (Test-Path -LiteralPath (Join-Path $Path 'SKILL.md') -PathType Leaf)
+    if (Test-OwnedArtifact $Path) { return $true }
+    $suffix = '.wpf-ui-style-owner.json'
+    if ($Path.EndsWith($suffix, [StringComparison]::Ordinal)) {
+        return (Test-OwnedArtifact $Path.Substring(0, $Path.Length - $suffix.Length))
     }
-
-    if ($base -eq ($SkillName + '.md') -or
-        $base -eq ($SkillName + '.mdc') -or
-        $base -eq ($SkillName + '.instructions.md')) {
-        return $true
-    }
-
-    if ($script:SharedRuleNames -contains $base) {
-        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
-        $text = Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue
-        if ($null -eq $text -or $text -notmatch '<!-- BEGIN wpf-ui-style -->') { return $false }
-        # A shared file is "ours" only when our marked block is all it contains;
-        # any extra content means the user owns that file too.
-        $rest = [regex]::Replace($text, '(?s)<!-- BEGIN wpf-ui-style -->.*?<!-- END wpf-ui-style -->', '').Trim()
-        return [string]::IsNullOrWhiteSpace($rest)
-    }
-
     return $false
 }
 
@@ -861,19 +884,7 @@ function Test-WrittenByInstaller {
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
 
-    $leaf = Split-Path -Leaf $Path
-    $base = $leaf -replace '\.bak-\d{8}-\d{6}$', ''
-
-    if ($base -eq ($SkillName + '.md') -or
-        $base -eq ($SkillName + '.mdc') -or
-        $base -eq ($SkillName + '.instructions.md')) {
-        return $true
-    }
-    if ($script:SharedRuleNames -contains $base) {
-        $text = Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue
-        return ($null -ne $text -and $text -match '<!-- BEGIN wpf-ui-style -->')
-    }
-    return $false
+    return (Test-InstallerArtifact $Path)
 }
 
 # Newest file in the tree that this installer did not write, or $null when the
@@ -894,6 +905,7 @@ function Get-NewestForeignFile {
         if ($depth -gt 6) { continue }
 
         foreach ($child in @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue)) {
+            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
             if ($child.PSIsContainer) {
                 if (Test-InstallerArtifact $child.FullName) { continue }
                 $queue.Enqueue(@($child.FullName, $depth + 1))
@@ -1061,89 +1073,31 @@ function Get-InstalledArtifactPaths {
     return $found
 }
 
-# Removes empty directories that existed only for this skill: e.g. ~/.roo/rules
-# left behind after the rule file is deleted. Stops at $StopAt and never touches
-# a directory that still has content.
-function Remove-EmptyParents {
-    param([string]$Path, [string]$StopAt, [bool]$Preview)
-
-    $stop = $StopAt.TrimEnd('\')
-    $current = $Path
-    while ($current -and (Test-Path -LiteralPath $current -PathType Container)) {
-        $trimmed = $current.TrimEnd('\')
-        if ($trimmed -eq $stop -or -not $trimmed.StartsWith($stop + '\', [StringComparison]::OrdinalIgnoreCase)) { break }
-        if (@(Get-ChildItem -LiteralPath $current -Force -ErrorAction SilentlyContinue).Count -gt 0) { break }
-        if (-not $Preview) {
-            try { Remove-Item -LiteralPath $current -Force -ErrorAction Stop } catch { break }
-        }
-        $script:CleanupPruned += $current
-        $current = Split-Path -Parent $current
-    }
-}
-
-# Deletes the skill folder / rule file / marked block this installer wrote for
-# one client. Anything that cannot be verified as ours is left untouched.
+# Only remove exact, unchanged artifacts recorded by this installer.
+# Preserve unowned/edited/legacy items, every backup, and parent directories.
 function Remove-ClientArtifacts {
     param([string]$Name, [string]$ScopeName, [bool]$Preview)
-
     $entry = $Registry[$Name]
     if ($null -eq $entry) { return @() }
     $base = if ($ScopeName -eq 'Global') { $Home } else { $Root }
     $specs = if ($ScopeName -eq 'Global') { $entry.Global } else { $entry.Project }
     $removed = @()
-
     foreach ($spec in $specs) {
         $target = Resolve-TargetPath $spec.Path $base
-
-        if ($spec.Kind -eq 'Skill') {
-            $skillDir = Join-Path $target $SkillName
-            if (Test-Path -LiteralPath (Join-Path $skillDir 'SKILL.md')) {
-                if (-not $Preview) { Remove-Item -LiteralPath $skillDir -Recurse -Force }
-                $removed += $skillDir
-                Remove-EmptyParents $target $base $Preview
-            }
-            foreach ($bak in @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue |
-                    Where-Object { $_.Name -like ($SkillName + '.bak-*') })) {
-                if (-not $Preview) { Remove-Item -LiteralPath $bak.FullName -Recurse -Force -ErrorAction SilentlyContinue }
-                $removed += $bak.FullName
-            }
+        if ($spec.Kind -eq 'Skill') { $target = Join-Path $target $SkillName }
+        if (-not (Test-Path -LiteralPath $target)) { continue }
+        if (-not (Test-OwnedArtifact $target)) {
+            Write-Host "Preserved (no unchanged ownership record): $target" -ForegroundColor Yellow
             continue
         }
-
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { continue }
-        $text = Get-Content -LiteralPath $target -Raw -ErrorAction SilentlyContinue
-        if ($null -eq $text -or $text -notmatch '<!-- BEGIN wpf-ui-style -->') { continue }
-
-        if ($spec.Kind -eq 'Agent' -or $spec.Kind -eq 'Memory') {
-            $stripped = [regex]::Replace($text, '(?s)\r?\n?<!-- BEGIN wpf-ui-style -->.*?<!-- END wpf-ui-style -->\r?\n?', "`r`n").Trim()
-            if ([string]::IsNullOrWhiteSpace($stripped)) {
-                if (-not $Preview) { Remove-Item -LiteralPath $target -Force }
-                $removed += $target
-            }
-            else {
-                if (-not $Preview) {
-                    # Keep the original mtime: this is a cleanup of our own
-                    # block, not client activity, and a refreshed timestamp
-                    # would make an uninstalled client look recently used.
-                    $keep = (Get-Item -LiteralPath $target).LastWriteTime
-                    [IO.File]::WriteAllText($target, $stripped + "`r`n", (New-Object Text.UTF8Encoding($false)))
-                    (Get-Item -LiteralPath $target).LastWriteTime = $keep
-                }
-                $removed += "$target (block removed)"
-            }
+        if (-not $Preview) {
+            # Recheck immediately before deletion; recursive traversal is safe only
+            # after checking the whole tree has no extra files/links/directories.
+            if (-not (Test-OwnedArtifact $target)) { continue }
+            Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+            Remove-Item -LiteralPath (Get-OwnerRecordPath $target) -Force -ErrorAction Stop
         }
-        else {
-            if (-not $Preview) { Remove-Item -LiteralPath $target -Force }
-            $removed += $target
-        }
-
-        $parent = Split-Path -Parent $target
-        foreach ($bak in @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -like ((Split-Path -Leaf $target) + '.bak-*') })) {
-            if (-not $Preview) { Remove-Item -LiteralPath $bak.FullName -Recurse -Force -ErrorAction SilentlyContinue }
-            $removed += $bak.FullName
-        }
-        Remove-EmptyParents $parent $base $Preview
+        $removed += $target
     }
     return $removed
 }
@@ -1212,7 +1166,7 @@ if ($Detect) {
     }
     if ($stale.Count -gt 0) {
         Write-Host ''
-        Write-Host 'Stale installs are removed by "pwsh ./install.ps1 -Cleanup".' -ForegroundColor Yellow
+        Write-Host 'Review stale installs with "pwsh ./install.ps1 -Cleanup -DryRun"; only unchanged recorded artifacts can be removed.' -ForegroundColor Yellow
     }
 
     Write-Host ''
@@ -1351,6 +1305,10 @@ foreach ($action in $actions) {
 
     $status = @{ Status = 'SKIP'; Detail = '' }
     try {
+        $artifact = if ($action.Kind -eq 'Skill') { Join-Path $target $SkillName } else { $target }
+        if (-not (Test-PlainPath $artifact)) { throw "Unsafe install target: $artifact" }
+        $existingRecord = Test-Path -LiteralPath (Get-OwnerRecordPath $artifact)
+        $canRecord = (Test-OwnedArtifact $artifact) -or (-not (Test-Path -LiteralPath $artifact) -and -not $existingRecord)
         switch ($action.Kind) {
             'Skill' {
                 $backupRoot = Join-Path $Home ('.wpf-ui-style-backups\' + $action.Client)
@@ -1376,6 +1334,7 @@ foreach ($action in $actions) {
                 $status = @{ Status = 'ERROR'; Detail = 'unknown action kind' }
             }
         }
+        if ($status.Status -eq 'OK' -and $canRecord) { Write-OwnerRecord $artifact }
     }
     catch {
         $status = @{ Status = 'ERROR'; Detail = $_.Exception.Message }
@@ -1425,11 +1384,10 @@ if ($skipped -gt 0) {
 # ---------------------------------------------------------------------------
 # Cleanup: remove this skill from clients that are not installed here.
 # `-Clients all` used to create a config directory for every supported client;
-# those leftover copies must not survive an `auto` install.
+# explicit cleanup can remove only unchanged recorded artifacts.
 # ---------------------------------------------------------------------------
-$doCleanup = $Cleanup -or ($Clients -eq 'auto' -and -not $NoCleanup)
+$doCleanup = $Cleanup -and -not $NoCleanup
 if ($doCleanup) {
-    $script:CleanupPruned = @()
     $cleanupRows = @()
     foreach ($name in $Registry.Keys) {
         if ($selected -contains $name) { continue }
@@ -1446,11 +1404,6 @@ if ($doCleanup) {
         Write-Host $(if ($DryRun) { 'Cleanup (dry run: nothing deleted)' } else { 'Cleanup (clients not installed)' }) -ForegroundColor Cyan
         Write-Host ''
         $cleanupRows | Format-Table Client, Scope, Removed -AutoSize | Out-String | Write-Host
-        $pruned = @($script:CleanupPruned | Select-Object -Unique)
-        if ($pruned.Count -gt 0) {
-            Write-Host ("Empty directories {0}:" -f $(if ($DryRun) { 'that would be removed' } else { 'removed' })) -ForegroundColor DarkGray
-            foreach ($dir in $pruned) { Write-Host ("  " + $dir) -ForegroundColor DarkGray }
-        }
         Write-Host ("Removed {0} leftover item(s) from clients that are not installed." -f $cleanupRows.Count) -ForegroundColor Cyan
     }
     else {
